@@ -1,4 +1,4 @@
-# auto-generated parser
+# auto-generated files
 src/parser.c
 src/grammar.json
 src/node-types.json

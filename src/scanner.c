@@ -35,6 +35,7 @@ enum TokenType {
     NEWLINE,
     OPENING_PAREN,
     ESAC,
+    IN_PROCESS_COMMAND_SUBSTITUTION,
     ERROR_RECOVERY,
 };
 
@@ -69,6 +70,10 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
 static inline bool in_error_recovery(const bool *valid_symbols) { return valid_symbols[ERROR_RECOVERY]; }
+
+static inline bool is_in_process_command_substitution_char(int32_t c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '|';
+}
 
 static inline void reset_string(String *string) {
     if (string->size > 0) {
@@ -347,6 +352,23 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
 }
 
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    if (valid_symbols[IN_PROCESS_COMMAND_SUBSTITUTION] && !in_error_recovery(valid_symbols)) {
+        if (is_in_process_command_substitution_char(lexer->lookahead)) {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = IN_PROCESS_COMMAND_SUBSTITUTION;
+            return true;
+        }
+        if (lexer->lookahead == '\r') {
+            lexer->mark_end(lexer);
+            advance(lexer);
+            if (lexer->lookahead == '\n') {
+                lexer->result_symbol = IN_PROCESS_COMMAND_SUBSTITUTION;
+                return true;
+            }
+            return false;
+        }
+    }
+
     if (valid_symbols[CONCAT] && !in_error_recovery(valid_symbols)) {
         if (!(lexer->lookahead == 0 || iswspace(lexer->lookahead) || lexer->lookahead == '>' ||
               lexer->lookahead == '<' || lexer->lookahead == ')' || lexer->lookahead == '(' ||
@@ -706,17 +728,27 @@ regex:
                 uint32_t brace_depth;
             } State;
 
+            uint32_t initial_brace_depth = 0;
+            bool initial_advanced = false;
             if (lexer->lookahead == '$' && valid_symbols[REGEX_NO_SLASH]) {
                 lexer->mark_end(lexer);
                 advance(lexer);
                 if (lexer->lookahead == '(') {
                     return false;
                 }
+                if (lexer->lookahead == '{') {
+                    advance(lexer);
+                    if (is_in_process_command_substitution_char(lexer->lookahead)) {
+                        return false;
+                    }
+                    initial_brace_depth = 1;
+                    initial_advanced = true;
+                }
             }
 
             lexer->mark_end(lexer);
 
-            State state = {false, false, false, false, false, 0, 0, 0};
+            State state = {false, initial_advanced, false, false, false, 0, 0, initial_brace_depth};
             while (!state.done) {
                 if (state.in_single_quote) {
                     if (lexer->lookahead == '\'') {
@@ -821,6 +853,15 @@ regex:
                             // substitution
                             if (lexer->lookahead == '(') {
                                 return false;
+                            }
+                            if (lexer->lookahead == '{') {
+                                state.found_non_alnumdollarunderdash = true;
+                                state.brace_depth++;
+                                advance(lexer);
+                                if (is_in_process_command_substitution_char(lexer->lookahead)) {
+                                    return false;
+                                }
+                                continue;
                             }
                             // end $ always means regex, e.g.
                             // 99999999$
