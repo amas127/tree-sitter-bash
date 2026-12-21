@@ -11,24 +11,32 @@ Bash grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 
 ## Using This Fork
 
-This fork adds support for **Bash 5.3 in-process (no-fork) command substitutions** (`${ ...; }` and `${| ...; }`), untracks auto-generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`, `src/tree_sitter/`) from `master`, and includes `sh-ts-indent.el` for Emacs indentation.
+This fork adds support for **Bash 5.3 in-process (no-fork) command substitutions** (`${ ...; }` and `${| ...; }`), keeps auto-generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`, `src/tree_sitter/`) untracked on `master`, and includes `sh-ts-indent.el` for Emacs indentation.
 
 ### Option A: Install directly in Emacs (`treesit-install-language-grammar`)
 
-GitHub Actions automatically builds and publishes the generated C parser files onto a dedicated orphan **`generated`** branch on every push to `master` (keeping `master` clean). Point `treesit-language-source-alist` at that branch:
+GitHub Actions (`.github/workflows/generate.yml`) automatically runs `tree-sitter generate`, tests the parser, verifies C compilation, and force-pushes a single orphan commit with the generated C sources to the **`generated`** branch on every push to `master` (never modifying `master`).
+
+Point `treesit-language-source-alist` at the `generated` branch:
 
 ```elisp
 (add-to-list 'treesit-language-source-alist
              '(bash "https://github.com/amas127/tree-sitter-bash" "generated"))
 ```
 
-Then run `M-x treesit-install-language-grammar RET bash RET`.
+Then run:
+
+```text
+M-x treesit-install-language-grammar RET bash RET
+```
+
+> On Emacs 31+, if you have already run `tree-sitter generate` in a local clone, you can also point `treesit-language-source-alist` directly at the local directory path (e.g. `'(bash "/path/to/tree-sitter-bash")`) and run `M-x treesit-install-language-grammar RET bash RET`.
 
 ### Option B: Generate and build locally
 
-Because `src/parser.c` is not committed on `master`, generate it locally before compiling.
+Because `src/parser.c` and `src/tree_sitter/` are not committed on `master`, generate them locally before compiling.
 
-### 1. Generate and test the parser
+#### 1. Generate and test the parser
 
 ```sh
 npm ci
@@ -36,9 +44,9 @@ npx tree-sitter generate
 npx tree-sitter test
 ```
 
-> If `npx tree-sitter` reports a missing binary (for example, when npm skips install scripts), run `(cd node_modules/tree-sitter-cli && node install.js)` or use a globally installed `tree-sitter` CLI.
+> If `npx tree-sitter` reports a missing binary (for example, when npm skips install scripts), run `(cd node_modules/tree-sitter-cli && node install.js)` or use a globally installed `tree-sitter` CLI (`tree-sitter generate && tree-sitter test`). All generated files under `src/` are gitignored, so running `tree-sitter generate` with any CLI version keeps the working tree clean.
 
-### 2. Build the shared library
+#### 2. Build the shared library
 
 Linux:
 
@@ -52,7 +60,7 @@ macOS:
 cc -fPIC -dynamiclib -Isrc src/parser.c src/scanner.c -o libtree-sitter-bash.dylib
 ```
 
-### 3. Emacs setup (`bash-ts-mode` / `sh-mode`)
+#### 3. Install the shared library into Emacs
 
 Copy the shared library built in Step 2 into `(expand-file-name "tree-sitter" user-emacs-directory)` (for example, via `M-x eval-expression`):
 
@@ -71,7 +79,9 @@ Or load it directly from your clone without copying by adding to `init.el`:
 (add-to-list 'treesit-extra-load-path "/path/to/tree-sitter-bash")
 ```
 
-Emacs's built-in `sh-script.el` SMIE indenter does not recognize Bash 5.3 `${| ... }` blocks and can error or mis-indent lines inside/after them. Load `sh-ts-indent.el` in your `init.el` to use Emacs's built-in `treesit-indent` in `bash-ts-mode` and bash/sh `sh-mode` buffers (leaving other shells like `zsh` untouched):
+### Emacs indentation (`sh-ts-indent.el`)
+
+Whether you installed the grammar via Option A or Option B, Emacs's built-in `sh-script.el` SMIE indenter does not recognize Bash 5.3 `${| ... }` blocks and can error or mis-indent lines inside/after them. Load `sh-ts-indent.el` in your `init.el` to use Emacs's built-in `treesit-indent` in `bash-ts-mode` and bash/sh `sh-mode` buffers (leaving other shells like `zsh` untouched):
 
 ```elisp
 (load "/path/to/tree-sitter-bash/sh-ts-indent.el")
