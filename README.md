@@ -9,6 +9,63 @@
 
 Bash grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 
+## Using This Fork
+
+This fork adds support for **Bash 5.3 in-process (no-fork) command substitutions** (`${ ...; }` and `${| ...; }`), untracks auto-generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) from git, and includes `sh-ts-indent.el` for Emacs indentation.
+
+Because `src/parser.c` is not committed in this fork, generate it locally before compiling.
+
+### 1. Generate and test the parser
+
+```sh
+npm ci
+npx tree-sitter generate
+npx tree-sitter test
+```
+
+> If `npx tree-sitter` reports a missing binary (for example, when npm skips install scripts), run `(cd node_modules/tree-sitter-cli && node install.js)` or use a globally installed `tree-sitter` CLI.
+
+### 2. Build the shared library
+
+Linux:
+
+```sh
+cc -fPIC -shared -Isrc src/parser.c src/scanner.c -o libtree-sitter-bash.so
+```
+
+macOS:
+
+```sh
+cc -fPIC -dynamiclib -Isrc src/parser.c src/scanner.c -o libtree-sitter-bash.dylib
+```
+
+### 3. Emacs setup (`bash-ts-mode` / `sh-mode`)
+
+Copy the shared library built in Step 2 into `(expand-file-name "tree-sitter" user-emacs-directory)` (for example, via `M-x eval-expression`):
+
+```elisp
+(let* ((lib (concat "libtree-sitter-bash" module-file-suffix))
+       (dir (expand-file-name "tree-sitter" user-emacs-directory)))
+  (make-directory dir t)
+  (copy-file (expand-file-name lib "/path/to/tree-sitter-bash")
+             (expand-file-name lib dir)
+             t))
+```
+
+Or load it directly from your clone without copying by adding to `init.el`:
+
+```elisp
+(add-to-list 'treesit-extra-load-path "/path/to/tree-sitter-bash")
+```
+
+Emacs's built-in `sh-script.el` SMIE indenter does not recognize Bash 5.3 `${| ... }` blocks and can error or mis-indent lines inside/after them. Load `sh-ts-indent.el` in your `init.el` to use Emacs's built-in `treesit-indent` in `bash-ts-mode` and bash/sh `sh-mode` buffers (leaving other shells like `zsh` untouched):
+
+```elisp
+(load "/path/to/tree-sitter-bash/sh-ts-indent.el")
+```
+
+Or add the directory to `load-path` and `(require 'sh-ts-indent)`. You can toggle it interactively with `M-x sh-ts-indent-disable` and `M-x sh-ts-indent-enable`.
+
 ## Development
 
 Install the dependencies:

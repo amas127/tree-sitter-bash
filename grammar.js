@@ -97,6 +97,7 @@ module.exports = grammar({
     /\n/,
     '(',
     'esac',
+    $._in_process_command_substitution,
     $.__error_recovery,
   ],
 
@@ -1083,6 +1084,31 @@ module.exports = grammar({
       seq('$(', field('redirect', $.file_redirect), ')'),
       prec(1, seq('`', $._statements, '`')),
       seq('$`', $._statements, '`'),
+      seq(
+        '${',
+        $._in_process_command_substitution,
+        optional(token.immediate('|')),
+        optional($._in_process_command_substitution_body),
+        token(prec(-1, '}')),
+      ),
+    ),
+
+    _in_process_command_substitution_body: $ => choice(
+      $._terminated_statement,
+      seq(
+        optional($._terminated_statement),
+        choice(
+          $.if_statement,
+          $.for_statement,
+          $.c_style_for_statement,
+          $.while_statement,
+          $.case_statement,
+          $.compound_statement,
+          $.subshell,
+          $.test_command,
+          $.function_definition,
+        ),
+      ),
     ),
 
     process_substitution: $ => seq(
