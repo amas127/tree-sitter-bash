@@ -41,20 +41,21 @@ cc -fPIC -dynamiclib -Isrc src/parser.c src/scanner.c -o libtree-sitter-bash.dyl
 
 ### 3. Emacs setup (`bash-ts-mode` / `sh-mode`)
 
-Copy the shared library built in Step 2 into Emacs's `tree-sitter` directory (typically `~/.emacs.d/tree-sitter/` or `~/.config/emacs/tree-sitter/`):
+Copy the shared library built in Step 2 into `(expand-file-name "tree-sitter" user-emacs-directory)` (for example, via `M-x eval-expression`):
 
-Linux:
-
-```sh
-mkdir -p ~/.emacs.d/tree-sitter
-cp libtree-sitter-bash.so ~/.emacs.d/tree-sitter/
+```elisp
+(let* ((lib (concat "libtree-sitter-bash" module-file-suffix))
+       (dir (expand-file-name "tree-sitter" user-emacs-directory)))
+  (make-directory dir t)
+  (copy-file (expand-file-name lib "/path/to/tree-sitter-bash")
+             (expand-file-name lib dir)
+             t))
 ```
 
-macOS:
+Or load it directly from your clone without copying by adding to `init.el`:
 
-```sh
-mkdir -p ~/.emacs.d/tree-sitter
-cp libtree-sitter-bash.dylib ~/.emacs.d/tree-sitter/
+```elisp
+(add-to-list 'treesit-extra-load-path "/path/to/tree-sitter-bash")
 ```
 
 Emacs's built-in `sh-script.el` SMIE indenter does not recognize Bash 5.3 `${| ... }` blocks and can error or mis-indent lines inside/after them. Load `sh-ts-indent.el` in your `init.el` to use Emacs's built-in `treesit-indent` in `bash-ts-mode` and bash/sh `sh-mode` buffers (leaving other shells like `zsh` untouched):
