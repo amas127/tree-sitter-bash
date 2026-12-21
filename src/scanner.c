@@ -730,6 +730,7 @@ regex:
 
             uint32_t initial_brace_depth = 0;
             bool initial_advanced = false;
+            bool mark_before_loop = true;
             if (lexer->lookahead == '$' && valid_symbols[REGEX_NO_SLASH]) {
                 lexer->mark_end(lexer);
                 advance(lexer);
@@ -741,12 +742,22 @@ regex:
                     if (is_in_process_command_substitution_char(lexer->lookahead)) {
                         return false;
                     }
+                    if (lexer->lookahead == '\r') {
+                        lexer->mark_end(lexer);
+                        advance(lexer);
+                        if (lexer->lookahead == '\n') {
+                            return false;
+                        }
+                        mark_before_loop = false;
+                    }
                     initial_brace_depth = 1;
                     initial_advanced = true;
                 }
             }
 
-            lexer->mark_end(lexer);
+            if (mark_before_loop) {
+                lexer->mark_end(lexer);
+            }
 
             State state = {false, initial_advanced, false, false, false, 0, 0, initial_brace_depth};
             while (!state.done) {
@@ -860,6 +871,17 @@ regex:
                                 advance(lexer);
                                 if (is_in_process_command_substitution_char(lexer->lookahead)) {
                                     return false;
+                                }
+                                if (lexer->lookahead == '\r') {
+                                    lexer->mark_end(lexer);
+                                    advance(lexer);
+                                    if (lexer->lookahead == '\n') {
+                                        return false;
+                                    }
+                                    if (!state.in_single_quote && state.paren_depth == 0) {
+                                        lexer->result_symbol = REGEX_NO_SPACE;
+                                        return state.found_non_alnumdollarunderdash;
+                                    }
                                 }
                                 continue;
                             }
