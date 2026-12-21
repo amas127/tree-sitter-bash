@@ -1,6 +1,7 @@
 # tree-sitter-bash
 
-[![CI][ci]](https://github.com/tree-sitter/tree-sitter-bash/actions/workflows/ci.yml)
+[![CI][ci]](https://github.com/amas127/tree-sitter-bash/actions/workflows/ci.yml)
+[![Generate][generate]](https://github.com/amas127/tree-sitter-bash/actions/workflows/generate.yml)
 [![discord][discord]](https://discord.gg/w7nTvsVJhm)
 [![matrix][matrix]](https://matrix.to/#/#tree-sitter-chat:matrix.org)
 [![crates][crates]](https://crates.io/crates/tree-sitter-bash)
@@ -94,21 +95,33 @@ Or add the directory to `load-path` and `(require 'sh-ts-indent)`. You can toggl
 Install the dependencies:
 
 ```sh
-npm install
+npm ci
 ```
 
-Build and run the tests:
+Generate the parser and run the corpus tests:
 
 ```sh
-npm run build
-npm run test
+npx tree-sitter generate
+npx tree-sitter test
 ```
 
-Run the build and tests in watch mode:
+To hide per-test micro-benchmark outlier warnings, pass `--stat total-only`:
 
 ```sh
-npm run test:watch
+npx tree-sitter test --stat total-only
 ```
+
+Lint `grammar.js`:
+
+```sh
+npm run lint
+```
+
+### CI workflows
+
+- **CI (`.github/workflows/ci.yml`)**: Generates the parser on the fly and runs corpus tests plus Rust, Python, and Go binding tests on `ubuntu-latest`, `macos-latest`, and `windows-latest`. On Linux, it also parses external shell corpora (`bash-it`, GNU `bash`, Gentoo, and `wild-corpus`) against `script/known-failures.txt`.
+- **Generate parser branch (`.github/workflows/generate.yml`)**: Runs on pushes to `master`, generates and tests the parser, verifies C compilation (`src/parser.c` + `src/scanner.c`), and force-pushes a single orphan commit to the `generated` branch. `master` is never modified.
+- **Lint & Fuzz (`.github/workflows/lint.yml`, `.github/workflows/fuzz.yml`)**: Runs ESLint on `grammar.js` and fuzzes `src/scanner.c` on `master`.
 
 ### References
 
@@ -116,7 +129,8 @@ npm run test:watch
 - [Shell command language specification](http://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html)
 - [mvdnan/sh - a shell parser in go](https://github.com/mvdan/sh)
 
-[ci]: https://img.shields.io/github/actions/workflow/status/tree-sitter/tree-sitter-bash/ci.yml?logo=github&label=CI
+[ci]: https://img.shields.io/github/actions/workflow/status/amas127/tree-sitter-bash/ci.yml?logo=github&label=CI
+[generate]: https://img.shields.io/github/actions/workflow/status/amas127/tree-sitter-bash/generate.yml?logo=github&label=generate
 [discord]: https://img.shields.io/discord/1063097320771698699?logo=discord&label=discord
 [matrix]: https://img.shields.io/matrix/tree-sitter-chat%3Amatrix.org?logo=matrix&label=matrix
 [npm]: https://img.shields.io/npm/v/tree-sitter-bash?logo=npm
