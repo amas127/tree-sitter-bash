@@ -11,9 +11,22 @@ Bash grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 
 ## Using This Fork
 
-This fork adds support for **Bash 5.3 in-process (no-fork) command substitutions** (`${ ...; }` and `${| ...; }`), untracks auto-generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) from git, and includes `sh-ts-indent.el` for Emacs indentation.
+This fork adds support for **Bash 5.3 in-process (no-fork) command substitutions** (`${ ...; }` and `${| ...; }`), untracks auto-generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`, `src/tree_sitter/`) from `master`, and includes `sh-ts-indent.el` for Emacs indentation.
 
-Because `src/parser.c` is not committed in this fork, generate it locally before compiling.
+### Option A: Install directly in Emacs (`treesit-install-language-grammar`)
+
+GitHub Actions automatically builds and publishes the generated C parser files onto a dedicated orphan **`generated`** branch on every push to `master` (keeping `master` clean). Point `treesit-language-source-alist` at that branch:
+
+```elisp
+(add-to-list 'treesit-language-source-alist
+             '(bash "https://github.com/amas127/tree-sitter-bash" "generated"))
+```
+
+Then run `M-x treesit-install-language-grammar RET bash RET`.
+
+### Option B: Generate and build locally
+
+Because `src/parser.c` is not committed on `master`, generate it locally before compiling.
 
 ### 1. Generate and test the parser
 

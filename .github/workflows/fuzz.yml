@@ -2,6 +2,7 @@ name: Fuzz
 
 on:
   push:
+    branches: [master]
     paths:
       - src/scanner.c
   pull_request:

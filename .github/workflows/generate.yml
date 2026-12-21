@@ -1,0 +1,59 @@
+name: Generate parser branch
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: generate-branch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    name: Build and publish generated branch
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@v2
+
+      - name: Generate parser
+        run: tree-sitter generate
+
+      - name: Test parser
+        run: tree-sitter test --stat total-only
+
+      - name: Verify C compilation (Emacs treesit compatibility)
+        run: |
+          cc -fPIC -c -Isrc src/parser.c -o /tmp/parser.o
+          cc -fPIC -c -Isrc src/scanner.c -o /tmp/scanner.o
+          cc -fPIC -shared /tmp/parser.o /tmp/scanner.o -o /tmp/libtree-sitter-bash.so
+
+      - name: Publish to orphan generated branch
+        run: |
+          TARGET_BRANCH="generated"
+          if [[ "${TARGET_BRANCH}" == "master" || "${TARGET_BRANCH}" == "main" ]]; then
+            echo "Refusing to push generated artifacts to ${TARGET_BRANCH}" >&2
+            exit 1
+          fi
+
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+
+          # Orphan branch keeps a single commit with generated sources and never touches master.
+          git checkout --orphan "${TARGET_BRANCH}"
+          git add -f src/parser.c src/grammar.json src/node-types.json src/tree_sitter/
+
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Generate parser from master (${SHORT_SHA})"
+
+          git push --force origin "HEAD:refs/heads/${TARGET_BRANCH}"
