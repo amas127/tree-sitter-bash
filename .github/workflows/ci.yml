@@ -9,6 +9,8 @@ on:
       - test/**
       - bindings/**
       - binding.gyp
+      - script/known-failures.txt
+      - .github/workflows/ci.yml
   pull_request:
     paths:
       - grammar.js
@@ -16,6 +18,8 @@ on:
       - test/**
       - bindings/**
       - binding.gyp
+      - script/known-failures.txt
+      - .github/workflows/ci.yml
 
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}
@@ -28,21 +32,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
       - name: Set up tree-sitter
         uses: tree-sitter/setup-action/cli@v2
       - name: Set up examples
+        if: runner.os == 'Linux'
         shell: bash
         run: |-
           git clone https://github.com/Bash-it/bash-it examples/bash-it -q --single-branch --depth=1
           git clone https://git.savannah.gnu.org/git/bash.git examples/bash -q --single-branch --depth=1
           git clone https://anongit.gentoo.org/git/repo/gentoo.git examples/gentoo -q --single-branch --depth=1
-          if [[ $RUNNER_OS != Windows ]]; then
-            git clone https://github.com/oilshell/wild-corpus examples/wild-corpus -q --single-branch --depth=1
-          fi
+          git clone https://github.com/oilshell/wild-corpus examples/wild-corpus -q --single-branch --depth=1
       - name: Run tests
         uses: tree-sitter/parser-test-action@v3
         with:
@@ -53,6 +56,7 @@ jobs:
           test-go: true
           test-swift: false
       - name: Parse examples
+        if: runner.os == 'Linux'
         uses: tree-sitter/parse-action@v4
         with:
           files: |-
