@@ -646,6 +646,61 @@ fi
       argument: (raw_string))))
 
 ================================================================================
+If statements with negated compound statements
+================================================================================
+
+if ! ((BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3))); then
+  echo 'old'
+fi
+
+if ! { true && false; }; then
+  echo 'nope'
+fi
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (negated_command
+      (compound_statement
+        (binary_expression
+          left: (binary_expression
+            left: (subscript
+              name: (variable_name)
+              index: (number))
+            right: (number))
+          right: (parenthesized_expression
+            (binary_expression
+              left: (binary_expression
+                left: (subscript
+                  name: (variable_name)
+                  index: (number))
+                right: (number))
+              right: (binary_expression
+                left: (subscript
+                  name: (variable_name)
+                  index: (number))
+                right: (number)))))))
+    (command
+      name: (command_name
+        (word))
+      argument: (raw_string)))
+  (if_statement
+    condition: (negated_command
+      (compound_statement
+        (list
+          (command
+            name: (command_name
+              (word)))
+          (command
+            name: (command_name
+              (word))))))
+    (command
+      name: (command_name
+        (word))
+      argument: (raw_string))))
+
+================================================================================
 If statements with command
 ================================================================================
 
@@ -1105,6 +1160,36 @@ fi
     (binary_expression
       (word)
       (extglob_pattern))))
+
+================================================================================
+Test commands with underscore-prefixed extglob
+================================================================================
+
+[[ "${x}" == __my_is_el_@(decl|flags|name|key|ref)__ ]]
+[[ "${x}" == _foo ]]
+[[ "${x}" == __foo ]]
+
+--------------------------------------------------------------------------------
+
+(program
+  (test_command
+    (binary_expression
+      (string
+        (expansion
+          (variable_name)))
+      (extglob_pattern)))
+  (test_command
+    (binary_expression
+      (string
+        (expansion
+          (variable_name)))
+      (word)))
+  (test_command
+    (binary_expression
+      (string
+        (expansion
+          (variable_name)))
+      (word))))
 
 ================================================================================
 Test commands with ternary

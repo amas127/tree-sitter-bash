@@ -991,3 +991,45 @@ bin/ls /usr/bin
     (command_name
       (word))
     (word)))
+
+==========================================
+Backslash-escaped command after newline
+==========================================
+
+\unset -v -- foo
+
+\my_func arg "hello"
+\shopt -s extglob
+\shopt -s nullglob
+\shopt -s globstar
+
+---
+
+(program
+  (command
+    (command_name
+      (word))
+    (word)
+    (word)
+    (word))
+  (command
+    (command_name
+      (word))
+    (word)
+    (string
+      (string_content)))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word)))

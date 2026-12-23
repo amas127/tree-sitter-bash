@@ -14,7 +14,6 @@ examples/bash/tests/case.tests
 examples/bash/tests/casemod.tests
 examples/bash/tests/comsub-posix.tests
 examples/bash/tests/comsub.tests
-examples/bash/tests/comsub2.tests
 examples/bash/tests/cond.tests
 examples/bash/tests/errors.tests
 examples/bash/tests/extglob.tests
@@ -37,9 +36,11 @@ examples/gentoo/dev-lang/rust/rust-1.74.1-r101.ebuild
 examples/gentoo/dev-libs/libffi/libffi-3.5.1.ebuild
 examples/gentoo/dev-libs/libffi/libffi-3.5.2.ebuild
 examples/gentoo/dev-libs/libffi/libffi-9999.ebuild
+examples/gentoo/eclass/flag-o-matic.eclass
+examples/gentoo/eclass/rpm.eclass
 examples/gentoo/eclass/rust.eclass
+examples/gentoo/eclass/sysroot.eclass
 examples/gentoo/eclass/tests/toolchain-funcs.sh
-examples/gentoo/eclass/texlive-common.eclass
 examples/gentoo/eclass/toolchain-funcs.eclass
 examples/gentoo/mail-client/thunderbird-bin/files/thunderbird-bin-r1.sh
 examples/gentoo/mail-client/thunderbird/files/thunderbird-r1.sh
@@ -52,6 +53,7 @@ examples/gentoo/sys-apps/dcfldd/dcfldd-1.9.2-r1.ebuild
 examples/gentoo/sys-apps/dcfldd/dcfldd-1.9.3.ebuild
 examples/gentoo/sys-apps/less/files/lesspipe-r3.sh
 examples/gentoo/sys-apps/less/files/lesspipe-r4.sh
+examples/gentoo/sys-apps/less/files/lesspipe-r5.sh
 examples/gentoo/sys-apps/locale-gen/locale-gen-3.8.ebuild
 examples/gentoo/sys-apps/locale-gen/locale-gen-3.9-r1.ebuild
 examples/gentoo/sys-apps/locale-gen/locale-gen-9999.ebuild
@@ -187,7 +189,6 @@ examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/primenumbe
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/rssread.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shcalc.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shircbot.sh
-examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shlint.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shman.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shnote.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/scripts/shpiano.sh
@@ -216,7 +217,6 @@ examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/functions.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/io.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/nameref.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/options.sh
-examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/path.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/pointtype.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/quoting.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/quoting2.sh
@@ -231,7 +231,6 @@ examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_builtin_tail.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_command_substitution.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_compound_misc.sh
-examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_compound_nameref.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_compoundvario.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_cr_6722134_background_CHLD_trap.sh
 examples/wild-corpus/illumos-gate/usr/src/lib/libshell/common/tests/sun_solaris_cr_6763594_command_failure_execs_twice.sh
@@ -310,7 +309,6 @@ examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/cubetype.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/enum.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/expand.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/functions.sh
-examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/heredoc.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/io.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/leaks.sh
 examples/wild-corpus/shell/ast/src/cmd/ksh93/tests/locale.sh

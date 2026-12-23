@@ -35,6 +35,7 @@ enum TokenType {
     NEWLINE,
     OPENING_PAREN,
     ESAC,
+    IN_PROCESS_COMMAND_SUBSTITUTION,
     ERROR_RECOVERY,
 };
 
@@ -69,6 +70,10 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
 static inline bool in_error_recovery(const bool *valid_symbols) { return valid_symbols[ERROR_RECOVERY]; }
+
+static inline bool is_in_process_command_substitution_char(int32_t c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '|';
+}
 
 static inline void reset_string(String *string) {
     if (string->size > 0) {
@@ -347,6 +352,24 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
 }
 
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    if (valid_symbols[IN_PROCESS_COMMAND_SUBSTITUTION] && !in_error_recovery(valid_symbols)) {
+        if (is_in_process_command_substitution_char(lexer->lookahead)) {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = IN_PROCESS_COMMAND_SUBSTITUTION;
+            return true;
+        }
+        if (lexer->lookahead == '\r') {
+            lexer->mark_end(lexer);
+            advance(lexer);
+            if (lexer->lookahead == '\n') {
+                lexer->result_symbol = IN_PROCESS_COMMAND_SUBSTITUTION;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    bool advanced = false;
     if (valid_symbols[CONCAT] && !in_error_recovery(valid_symbols)) {
         if (!(lexer->lookahead == 0 || iswspace(lexer->lookahead) || lexer->lookahead == '>' ||
               lexer->lookahead == '<' || lexer->lookahead == ')' || lexer->lookahead == '(' ||
@@ -376,6 +399,7 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
             if (lexer->lookahead == '\\') {
                 lexer->mark_end(lexer);
                 advance(lexer);
+                advanced = true;
                 if (lexer->lookahead == '"' || lexer->lookahead == '\'' || lexer->lookahead == '\\') {
                     return true;
                 }
@@ -458,6 +482,20 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     if (valid_symbols[HEREDOC_START] && !in_error_recovery(valid_symbols) && scanner->heredocs.size > 0) {
         return scan_heredoc_start(array_back(&scanner->heredocs), lexer);
+    }
+
+    if (!advanced && valid_symbols[NEWLINE] && !valid_symbols[REGEX] && !valid_symbols[REGEX_NO_SLASH] &&
+        !valid_symbols[REGEX_NO_SPACE] && !valid_symbols[EXPANSION_WORD] && !valid_symbols[EXTGLOB_PATTERN] &&
+        !in_error_recovery(valid_symbols)) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r') {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '\n') {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = NEWLINE;
+            return true;
+        }
     }
 
     if (valid_symbols[TEST_OPERATOR] && !valid_symbols[EXPANSION_WORD]) {
@@ -706,17 +744,38 @@ regex:
                 uint32_t brace_depth;
             } State;
 
+            uint32_t initial_brace_depth = 0;
+            bool initial_advanced = false;
+            bool mark_before_loop = true;
             if (lexer->lookahead == '$' && valid_symbols[REGEX_NO_SLASH]) {
                 lexer->mark_end(lexer);
                 advance(lexer);
                 if (lexer->lookahead == '(') {
                     return false;
                 }
+                if (lexer->lookahead == '{') {
+                    advance(lexer);
+                    if (is_in_process_command_substitution_char(lexer->lookahead)) {
+                        return false;
+                    }
+                    if (lexer->lookahead == '\r') {
+                        lexer->mark_end(lexer);
+                        advance(lexer);
+                        if (lexer->lookahead == '\n') {
+                            return false;
+                        }
+                        mark_before_loop = false;
+                    }
+                    initial_brace_depth = 1;
+                    initial_advanced = true;
+                }
             }
 
-            lexer->mark_end(lexer);
+            if (mark_before_loop) {
+                lexer->mark_end(lexer);
+            }
 
-            State state = {false, false, false, false, false, 0, 0, 0};
+            State state = {false, initial_advanced, false, false, false, 0, 0, initial_brace_depth};
             while (!state.done) {
                 if (state.in_single_quote) {
                     if (lexer->lookahead == '\'') {
@@ -727,7 +786,7 @@ regex:
                 }
                 switch (lexer->lookahead) {
                     case '\\':
-                        state.last_was_escape = true;
+                        state.last_was_escape = !state.last_was_escape;
                         break;
                     case '\0':
                         return false;
@@ -746,24 +805,33 @@ regex:
                         state.last_was_escape = false;
                         break;
                     case ')':
-                        if (state.paren_depth == 0) {
-                            state.done = true;
+                        if (!state.last_was_escape) {
+                            if (state.paren_depth == 0) {
+                                state.done = true;
+                            }
+                            state.paren_depth--;
                         }
-                        state.paren_depth--;
                         state.last_was_escape = false;
                         break;
                     case ']':
-                        if (state.bracket_depth == 0) {
-                            state.done = true;
+                        if (!state.last_was_escape) {
+                            if (state.bracket_depth == 0) {
+                                if (!valid_symbols[CLOSING_BRACE] || valid_symbols[CLOSING_BRACKET]) {
+                                    state.done = true;
+                                }
+                            } else {
+                                state.bracket_depth--;
+                            }
                         }
-                        state.bracket_depth--;
                         state.last_was_escape = false;
                         break;
                     case '}':
-                        if (state.brace_depth == 0) {
-                            state.done = true;
+                        if (!state.last_was_escape) {
+                            if (state.brace_depth == 0) {
+                                state.done = true;
+                            }
+                            state.brace_depth--;
                         }
-                        state.brace_depth--;
                         state.last_was_escape = false;
                         break;
                     case '\'':
@@ -798,6 +866,7 @@ regex:
                             if (!lexer->eof(lexer) && lexer->lookahead != '[' && lexer->lookahead != '/') {
                                 advance(lexer);
                                 lexer->mark_end(lexer);
+                                state.last_was_escape = false;
                             }
                         } else {
                             bool was_space = !state.in_single_quote && iswspace(lexer->lookahead);
@@ -814,6 +883,7 @@ regex:
                             if (!lexer->eof(lexer)) {
                                 advance(lexer);
                             }
+                            state.last_was_escape = false;
                         } else if (lexer->lookahead == '$') {
                             lexer->mark_end(lexer);
                             advance(lexer);
@@ -821,6 +891,26 @@ regex:
                             // substitution
                             if (lexer->lookahead == '(') {
                                 return false;
+                            }
+                            if (lexer->lookahead == '{') {
+                                state.found_non_alnumdollarunderdash = true;
+                                state.brace_depth++;
+                                advance(lexer);
+                                if (is_in_process_command_substitution_char(lexer->lookahead)) {
+                                    return false;
+                                }
+                                if (lexer->lookahead == '\r') {
+                                    lexer->mark_end(lexer);
+                                    advance(lexer);
+                                    if (lexer->lookahead == '\n') {
+                                        return false;
+                                    }
+                                    if (!state.in_single_quote && state.paren_depth == 0) {
+                                        lexer->result_symbol = REGEX_NO_SPACE;
+                                        return state.found_non_alnumdollarunderdash;
+                                    }
+                                }
+                                continue;
                             }
                             // end $ always means regex, e.g.
                             // 99999999$
@@ -865,7 +955,8 @@ extglob_pattern:
 
         if (lexer->lookahead == '?' || lexer->lookahead == '*' || lexer->lookahead == '+' || lexer->lookahead == '@' ||
             lexer->lookahead == '!' || lexer->lookahead == '-' || lexer->lookahead == ')' || lexer->lookahead == '\\' ||
-            lexer->lookahead == '.' || lexer->lookahead == '[' || (iswalpha(lexer->lookahead))) {
+            lexer->lookahead == '.' || lexer->lookahead == '[' || lexer->lookahead == '_' ||
+            iswalpha(lexer->lookahead)) {
             if (lexer->lookahead == '\\') {
                 advance(lexer);
                 if ((iswspace(lexer->lookahead) || lexer->lookahead == '"') && lexer->lookahead != '\r' &&
@@ -886,7 +977,7 @@ extglob_pattern:
             }
 
             lexer->mark_end(lexer);
-            bool was_non_alpha = !iswalpha(lexer->lookahead);
+            bool was_non_alpha = !iswalpha(lexer->lookahead) && lexer->lookahead != '_';
             if (lexer->lookahead != '[') {
                 // no esac
                 if (lexer->lookahead == 'e') {
@@ -1017,7 +1108,8 @@ extglob_pattern:
                     bool was_space = iswspace(lexer->lookahead);
                     if (lexer->lookahead == '$') {
                         lexer->mark_end(lexer);
-                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '.' && lexer->lookahead != '\\') {
+                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_' && lexer->lookahead != '.' &&
+                            lexer->lookahead != '\\') {
                             state.saw_non_alphadot = true;
                         }
                         advance(lexer);
@@ -1040,7 +1132,8 @@ extglob_pattern:
                         return state.saw_non_alphadot;
                     }
                     if (lexer->lookahead == '\\') {
-                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '.' && lexer->lookahead != '\\') {
+                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_' && lexer->lookahead != '.' &&
+                            lexer->lookahead != '\\') {
                             state.saw_non_alphadot = true;
                         }
                         advance(lexer);
@@ -1048,7 +1141,8 @@ extglob_pattern:
                             advance(lexer);
                         }
                     } else {
-                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '.' && lexer->lookahead != '\\') {
+                        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_' && lexer->lookahead != '.' &&
+                            lexer->lookahead != '\\') {
                             state.saw_non_alphadot = true;
                         }
                         advance(lexer);

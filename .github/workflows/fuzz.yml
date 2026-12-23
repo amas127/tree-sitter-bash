@@ -2,11 +2,14 @@ name: Fuzz
 
 on:
   push:
+    branches: [master]
     paths:
       - src/scanner.c
+      - .github/workflows/fuzz.yml
   pull_request:
     paths:
       - src/scanner.c
+      - .github/workflows/fuzz.yml
   workflow_dispatch:
 
 concurrency:
@@ -20,6 +23,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@v2
+      - name: Generate parser
+        run: tree-sitter generate
       - name: Run fuzzer
         uses: tree-sitter/fuzz-action@v4
         with:
